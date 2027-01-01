@@ -146,9 +146,15 @@ def build_grid(df, freq, start, end, id_col: str, time_col: str):
     if unit is not None:
         check_step_fits_unit(step, unit)
         is_date = isinstance(times, pl_Series) and times.dtype == pl.Date
-        if is_date and step.kind == "fixed" and step.n % DAY_NANOS:
+        if not is_date and hasattr(times.dtype, "pyarrow_dtype"):
+            import pyarrow as pa
+
+            is_date = pa.types.is_date(times.dtype.pyarrow_dtype)
+        if is_date and (
+            step.kind == "bhour" or (step.kind == "fixed" and step.n % DAY_NANOS)
+        ):
             raise ValueError(
-                f"freq {freq!r} isn't a whole number of days but the time column has type Date."
+                f"freq {freq!r} isn't a whole number of days but the time column has type {times.dtype}."
             )
     frame = nw.from_native(df, eager_only=True)
     if len(frame) == 0:

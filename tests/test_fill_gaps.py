@@ -392,3 +392,34 @@ def test_polars_uint32_row_index_as_numpy_index():
     assert (pl_codes == pd_codes).all() and pl_uids.to_list() == pd_uids.to_list()
     res = fill_gaps(pl.from_pandas(pdf), freq=1)
     assert to_rows(res) == to_rows(fill_gaps(pdf, freq=1))
+
+
+def test_arrow_date_sub_daily_freq_rejected():
+    pa = pytest.importorskip("pyarrow")
+    base_ds = pd.to_datetime(["2024-01-01", "2024-01-03"])
+    for dtype in ("date32[pyarrow]", "date64[pyarrow]"):
+        df = pd.DataFrame(
+            {
+                "unique_id": ["a", "a"],
+                "ds": pd.Series(base_ds).astype(dtype),
+                "y": [1.0, 2.0],
+            }
+        )
+        for fn in FNS.values():
+            for freq in ("h", "36h", "30min", "bh"):
+                with pytest.raises(ValueError, match="isn't a whole number of days"):
+                    fn(df, freq=freq)
+            for freq in ("24h", "D", "B"):
+                res = fn(df, freq=freq)
+                assert res["ds"].dtype == df["ds"].dtype
+                assert res["ds"].is_unique
+    ts_df = pd.DataFrame(
+        {
+            "unique_id": ["a", "a"],
+            "ds": pd.Series(base_ds).astype(pd.ArrowDtype(pa.timestamp("ns"))),
+            "y": [1.0, 2.0],
+        }
+    )
+    for fn in FNS.values():
+        res = fn(ts_df, freq="h")
+        assert len(res) == 49
