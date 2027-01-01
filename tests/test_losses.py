@@ -1042,3 +1042,41 @@ def test_loss_cases(case, engine):
 
 def test_compat_private_imports():
     from utilsforecast.losses import _get_group_cols, _zero_to_nan  # noqa: F401
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+@pytest.mark.parametrize("baseline", [[1.5, np.inf, 3.5], [1.0, -np.inf, 3.0]])
+@pytest.mark.parametrize("zero_division", [0.0, 1.0])
+def test_rmae_skipna_false_propagates_non_finite_baseline(
+    engine, baseline, zero_division
+):
+    df = _frame(
+        {
+            "unique_id": ["a", "a", "a"],
+            "ds": [1, 2, 3],
+            "y": [1.0, 2.0, 3.0],
+            "m": [2.0, 3.0, 4.0],
+            "b": baseline,
+        },
+        engine,
+    )
+    res = nw.from_native(
+        ufl.rmae(df, ["m"], baseline="b", skipna=False, zero_division=zero_division)
+    )
+    _assert_null(res["m"][0], engine)
+
+
+@pytest.mark.parametrize("missing", [float("nan"), None])
+def test_rmae_lazy_skipna_false_propagates_missing_baseline(missing):
+    lf = pl.DataFrame(
+        {
+            "unique_id": ["a", "a", "a"],
+            "ds": [1, 2, 3],
+            "y": [1.0, 2.0, 3.0],
+            "m": [2.0, 3.0, 4.0],
+            "b": [1.5, missing, 3.5],
+        }
+    ).lazy()
+    assert ufl.rmae(lf, ["m"], baseline="b").collect()["m"][0] == pytest.approx(2.0)
+    strict = ufl.rmae(lf, ["m"], baseline="b", skipna=False)
+    assert strict.collect()["m"][0] is None

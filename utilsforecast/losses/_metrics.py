@@ -507,8 +507,10 @@ def mase(
     )
 
 
-def _baseline_mae(baseline: str, cutoff_col: str) -> Callable[[ScaleContext], Any]:
-    """Scale: MAE of the `baseline` column over each group, on its own valid rows."""
+def _baseline_mae(
+    baseline: str, cutoff_col: str, skipna: bool
+) -> Callable[[ScaleContext], Any]:
+    """Scale: MAE of the `baseline` column over each group."""
 
     def scale(ctx: ScaleContext):
         frame = ctx.df.select(*ctx.group_cols, ctx.target_col, baseline)
@@ -518,6 +520,7 @@ def _baseline_mae(baseline: str, cutoff_col: str) -> Callable[[ScaleContext], An
             id_col=ctx.id_col,
             target_col=ctx.target_col,
             cutoff_col=cutoff_col,
+            skipna=skipna,
         )
         return nw.from_native(res).rename({baseline: "scale"}).to_native()
 
@@ -567,7 +570,7 @@ def rmae(
             raise ValueError(f"baseline model ({baseline}) contains NaNs.")
     return Spec(
         rows=_abs_error,
-        scale=_baseline_mae(baseline, cutoff_col),
+        scale=_baseline_mae(baseline, cutoff_col, skipna),
         combine=_scaled(zero_division),
     )
 
