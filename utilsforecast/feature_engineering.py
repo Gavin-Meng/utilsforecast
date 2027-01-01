@@ -214,7 +214,8 @@ def _compute_time_feature(
         if isinstance(times, pd.DatetimeIndex):
             if feature == "week":
                 times = times.isocalendar()
-            feat_vals = getattr(times, feature).to_numpy()
+            attr = getattr(times, feature)
+            feat_vals = attr if isinstance(attr, np.ndarray) else attr.to_numpy()
         else:
             feat_vals = getattr(times.dt, feature)()
     return feat_name, feat_vals

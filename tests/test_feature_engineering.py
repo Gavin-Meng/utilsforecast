@@ -259,6 +259,22 @@ def test_time_features_pyarrow_backed_strings_and_callables(setup_series, arrow_
     pd.testing.assert_frame_equal(future[names], expected_future[names])
 
 
+def test_time_features_pandas_array_attributes():
+    df = pd.DataFrame(
+        {
+            "unique_id": ["a", "a", "a"],
+            "ds": pd.to_datetime(["2020-02-28", "2020-02-29", "2020-03-01"]),
+            "y": [1.0, 2.0, 3.0],
+        }
+    )
+    names = ["is_leap_year", "is_month_end", "is_month_start", "date"]
+    transformed, future = time_features(df, freq="D", features=names, h=2)
+    for out in (transformed, future):
+        for name in names:
+            expected = getattr(out["ds"].dt, name)
+            np.testing.assert_array_equal(out[name].to_numpy(), expected.to_numpy())
+
+
 def test_fourier_transform(setup_series):
     series, series_pl = setup_series
 
