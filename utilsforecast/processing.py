@@ -59,7 +59,7 @@ from .compat import DataFrame, Series, pl, pl_DataFrame, pl_Series
 
 
 def _polars_categorical_to_numerical(serie: pl_Series) -> pl_Series:
-    if serie.dtype == pl.Categorical:
+    if serie.dtype in (pl.Categorical, pl.Enum):
         serie = serie.to_physical()
     return serie
 

@@ -2042,3 +2042,39 @@ def test_factorized_sort_indices_null_fallback(null_col):
         ufp.maybe_compute_sort_indices(df, "unique_id", "ds"),
         np.lexsort((df["ds"].to_numpy(), df["unique_id"].to_numpy())),
     )
+
+
+@pytest.mark.skipif(not POLARS_INSTALLED, reason="polars not installed")
+def test_to_numpy_and_process_df_polars_enum():
+    enum_dt = pl.Enum(["low", "mid", "high"])
+    enum_df = pl.DataFrame({"tier": pl.Series(["low", "high"], dtype=enum_dt)})
+    np.testing.assert_array_equal(
+        to_numpy(enum_df), np.array([[0], [2]], dtype=np.uint32)
+    )
+
+    df = pl.DataFrame(
+        {
+            "unique_id": ["b", "a", "a", "b"],
+            "ds": [2, 1, 2, 1],
+            "y": [1.0, 2.0, 3.0, 4.0],
+            "tier": pl.Series(["low", None, "high", "mid"], dtype=enum_dt),
+        }
+    )
+    processed = process_df(df, "unique_id", "ds", "y")
+    expected = np.array(
+        [[2.0, np.nan], [3.0, 2.0], [4.0, 1.0], [1.0, 0.0]], dtype=np.float64
+    )
+    assert processed.data.dtype == np.float64
+    np.testing.assert_allclose(processed.data, expected, equal_nan=True)
+
+    enum_target = pl.DataFrame(
+        {
+            "unique_id": ["a", "a"],
+            "ds": [1, 2],
+            "y": pl.Series(["low", "high"], dtype=enum_dt),
+        }
+    )
+    np.testing.assert_array_equal(
+        ufp.value_cols_to_numpy(enum_target, "unique_id", "ds", "y"),
+        np.array([[0.0], [2.0]], dtype=np.float32),
+    )
